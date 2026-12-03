@@ -61,7 +61,7 @@ TOOL_DIR = HERE.parent
 SCRIPTS = TOOL_DIR / "scripts"
 GATE_NAME = "public_hygiene_check.py"
 GATE = SCRIPTS / GATE_NAME
-TOOLS_DIR = TOOL_DIR.parent
+TOOLS_DIR = TOOL_DIR.parents[1]
 
 
 def run_script(script: str, *args: str, input_text: str = "") -> tuple[int, str]:
@@ -372,10 +372,13 @@ class TestGateIdentity(unittest.TestCase):
         self.assertTrue(GATE.is_file(), "code-review-gates must ship %s" % GATE_NAME)
 
     def test_this_gate_matches_the_canonical_copy(self) -> None:
-        canonical = sorted(TOOLS_DIR.glob("*/scripts/" + GATE_NAME))
+        canonical = sorted(
+            p for p in TOOLS_DIR.rglob("scripts/" + GATE_NAME)
+            if "__pycache__" not in p.parts
+        )
         self.assertGreaterEqual(len(canonical), 2, "expected at least two tools to ship the gate")
         digests = {
-            p.parent.parent.name: hashlib.sha256(p.read_bytes()).hexdigest()
+            p.relative_to(TOOLS_DIR).parent.parent.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in canonical
         }
         self.assertEqual(len(set(digests.values())), 1,
