@@ -15,11 +15,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Validate video-editing (unified suite)
+        run: |
+          python3 tools/video-editing/scripts/public_hygiene_check.py
+          python3 -m unittest discover -s tools/video-editing/tests -v
+          python3 -m py_compile \
+            tools/video-editing/pipelines/davinci-resolve/*.py \
+            tools/video-editing/pipelines/motion-graphics/*.py \
+            tools/video-editing/pipelines/screencast-capture/scripts/*.py \
+            tools/video-editing/tests/*.py
+
       - name: Install academic-prose dependencies
-        run: pip install -r tools/academic-prose/requirements.txt
+        run: pip install -r tools/academic/academic-prose/requirements.txt
 
       - name: Validate academic-prose contract
-        working-directory: tools/academic-prose
+        working-directory: tools/academic/academic-prose
         run: |
           python3 scripts/validate_skill.py
           python3 -m unittest discover -s tests -v
@@ -30,126 +40,105 @@ jobs:
 
       - name: Validate academic-prose hygiene
         run: |
-          python3 tools/academic-prose/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/academic-prose/scripts/*.py
+          python3 tools/academic/academic-prose/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/academic/academic-prose/scripts/*.py
 
       - name: Validate academic-document-production
         # Static literal paths only; no ${{ }} expressions, no attacker-controlled
         # input reaches a shell. Same pattern as the steps below.
         run: |
-          python3 tools/academic-document-production/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/academic-document-production/scripts/*.py
-          python3 tools/academic-document-production/scripts/verify_journal_docx.py --help >/dev/null
-
-      - name: Validate PowerPoint integration
-        run: |
-          python3 -m unittest discover -s tools/ppt-master-officecli/tests -v
-          python3 -m py_compile tools/ppt-master-officecli/scripts/slide_pipeline.py
-          bash -n tools/ppt-master-officecli/scripts/install.sh
-          test -x tools/ppt-master-officecli/scripts/install.sh
-          test -x tools/ppt-master-officecli/scripts/slide_pipeline.py
-
-      - name: Validate ppt-master-officecli hygiene
-        run: |
-          python3 tools/ppt-master-officecli/scripts/public_hygiene_check.py
-
-      - name: Validate evidence-first-research
-        run: |
-          python3 tools/evidence-first-research/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/evidence-first-research/scripts/*.py
-
-      - name: Validate system-one-work-loop
-        run: |
-          python3 tools/system-one-work-loop/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/system-one-work-loop/scripts/*.py
-
-      - name: Validate evidence-verified-auditing
-        run: |
-          python3 tools/evidence-verified-auditing/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/evidence-verified-auditing/scripts/*.py
-
-      - name: Validate github-pr-workflow
-        run: |
-          python3 tools/github-pr-workflow/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/github-pr-workflow/scripts/*.py
-
-      - name: Validate jev-decision-benchmark
-        run: |
-          python3 tools/jev-decision-benchmark/scripts/public_hygiene_check.py
-
-      - name: Validate explainer-ladder
-        run: |
-          python3 tools/explainer-ladder/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/explainer-ladder/scripts/*.py
-
-      - name: Validate google-sheets-formatting
-        run: |
-          python3 tools/google-sheets-formatting/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/google-sheets-formatting/scripts/*.py
-
-      - name: Validate ui-ux-pro-max
-        run: |
-          python3 tools/ui-ux-pro-max/scripts/validate_data.py
-          python3 tools/ui-ux-pro-max/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/ui-ux-pro-max/scripts/*.py
-
-      - name: Validate web-toolkit
-        run: |
-          python3 tools/web-toolkit/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/web-toolkit/src/*.py tools/web-toolkit/scripts/*.py
-          pip install pytest
-          python3 -m pytest tools/web-toolkit/tests/test_web_toolkit.py -q
-
-      - name: Validate jev-form-driver
-        run: |
-          python3 tools/jev-form-driver/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/jev-form-driver/src/*.py tools/jev-form-driver/tests/*.py tools/jev-form-driver/scripts/*.py
+          python3 tools/academic/academic-document-production/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/academic/academic-document-production/scripts/*.py
+          python3 tools/academic/academic-document-production/scripts/verify_journal_docx.py --help >/dev/null
 
       - name: Validate vietnamese-classical-literature-research
-        # Workflow-injection review (this step triggered the repo's Actions
-        # security check): every command below is a static literal path. There is
-        # no ${{ }} expression anywhere in this step, and none of the risky
-        # contexts (event issue/PR/comment bodies, head_ref, commit message or
-        # author, client_payload) is read. Nothing attacker-controlled can reach
-        # a shell, so the check is a false positive on file type, documented here
-        # as the guidance requires.
+        # Static literal paths only; no ${{ }} expressions, no attacker-controlled
+        # input reaches a shell.
         run: |
-          # Generated references must still match the evidence table they are
-          # built from; a hand edit that breaks this link is the drift the test
-          # exists to catch.
-          python3 tools/vietnamese-classical-literature-research/scripts/build_glossary.py --check
-          python3 tools/vietnamese-classical-literature-research/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/vietnamese-classical-literature-research/scripts/*.py tools/vietnamese-classical-literature-research/tests/*.py
-          python3 -m unittest discover -s tools/vietnamese-classical-literature-research/tests -v
+          python3 tools/academic/vietnamese-classical-literature-research/scripts/build_glossary.py --check
+          python3 tools/academic/vietnamese-classical-literature-research/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/academic/vietnamese-classical-literature-research/scripts/*.py tools/academic/vietnamese-classical-literature-research/tests/*.py
+          python3 -m unittest discover -s tools/academic/vietnamese-classical-literature-research/tests -v
 
       - name: Validate van-hoc-de-cuong-luan-van
         # Static literal paths only; no ${{ }} expressions, no attacker-controlled
-        # input reaches a shell. Same pattern as the steps above.
+        # input reaches a shell.
         run: |
-          python3 tools/van-hoc-de-cuong-luan-van/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/van-hoc-de-cuong-luan-van/scripts/*.py tools/van-hoc-de-cuong-luan-van/tests/*.py
-          python3 -m unittest discover -s tools/van-hoc-de-cuong-luan-van/tests -v
+          python3 tools/academic/van-hoc-de-cuong-luan-van/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/academic/van-hoc-de-cuong-luan-van/scripts/*.py tools/academic/van-hoc-de-cuong-luan-van/tests/*.py
+          python3 -m unittest discover -s tools/academic/van-hoc-de-cuong-luan-van/tests -v
 
-      - name: Validate latex-slide-template
-        # Static literal paths only; no ${{ }} expressions, no attacker-controlled
-        # input reaches a shell. Same pattern as the steps above.
+      - name: Validate latex-diff-and-revision-audit
         run: |
-          python3 tools/latex-slide-template/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/latex-slide-template/scripts/*.py
+          python3 tools/academic/latex-diff-and-revision-audit/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/academic/latex-diff-and-revision-audit/scripts/*.py tools/academic/latex-diff-and-revision-audit/tests/*.py
+          python3 -m unittest discover -s tools/academic/latex-diff-and-revision-audit/tests -v
+
+      - name: Validate PowerPoint integration
+        run: |
+          python3 -m unittest discover -s tools/presentations/ppt-master-officecli/tests -v
+          python3 -m py_compile tools/presentations/ppt-master-officecli/scripts/slide_pipeline.py
+          bash -n tools/presentations/ppt-master-officecli/scripts/install.sh
+          test -x tools/presentations/ppt-master-officecli/scripts/install.sh
+          test -x tools/presentations/ppt-master-officecli/scripts/slide_pipeline.py
+          python3 tools/presentations/ppt-master-officecli/scripts/public_hygiene_check.py
 
       - name: Validate product-application-slide-deck
         # Static literal paths only; no ${{ }} expressions, no attacker-controlled
-        # input reaches a shell. Same pattern as the steps above.
+        # input reaches a shell.
         run: |
-          python3 tools/product-application-slide-deck/scripts/public_hygiene_check.py
-          python3 tools/product-application-slide-deck/scripts/check_structure.py
-          python3 -m py_compile tools/product-application-slide-deck/scripts/*.py tools/product-application-slide-deck/tests/*.py
-          python3 -m unittest discover -s tools/product-application-slide-deck/tests -v
+          python3 tools/presentations/product-application-slide-deck/scripts/public_hygiene_check.py
+          python3 tools/presentations/product-application-slide-deck/scripts/check_structure.py
+          python3 -m py_compile tools/presentations/product-application-slide-deck/scripts/*.py tools/presentations/product-application-slide-deck/tests/*.py
+          python3 -m unittest discover -s tools/presentations/product-application-slide-deck/tests -v
 
-      - name: Validate code-review-gates
+      - name: Validate latex-slide-template
         # Static literal paths only; no ${{ }} expressions, no attacker-controlled
-        # input reaches a shell. Same pattern as the steps above.
+        # input reaches a shell.
         run: |
-          python3 tools/code-review-gates/scripts/public_hygiene_check.py
-          python3 -m py_compile tools/code-review-gates/scripts/*.py
-          python3 -m unittest discover -s tools/code-review-gates/tests -v
+          python3 tools/presentations/latex-slide-template/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/presentations/latex-slide-template/scripts/*.py
+
+      - name: Validate vietnamese-classroom-slide-production
+        run: |
+          python3 tools/presentations/vietnamese-classroom-slide-production/scripts/public_hygiene_check.py
+
+      - name: Validate clb-slide-builder
+        run: |
+          python3 tools/presentations/clb-slide-builder/scripts/public_hygiene_check.py
+
+      - name: Validate google-sheets-formatting
+        run: |
+          python3 tools/presentations/google-sheets-formatting/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/presentations/google-sheets-formatting/scripts/*.py
+
+      - name: Validate engineering tools
+        # Static literal paths only; no ${{ }} expressions, no attacker-controlled
+        # input reaches a shell.
+        run: |
+          python3 tools/engineering/evidence-first-research/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/engineering/evidence-first-research/scripts/*.py
+          python3 tools/engineering/system-one-work-loop/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/engineering/system-one-work-loop/scripts/*.py
+          python3 tools/engineering/evidence-verified-auditing/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/engineering/evidence-verified-auditing/scripts/*.py
+          python3 tools/engineering/github-pr-workflow/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/engineering/github-pr-workflow/scripts/*.py
+          python3 tools/engineering/jev-decision-benchmark/scripts/public_hygiene_check.py
+          python3 tools/engineering/jev-routing-relay-ops/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/engineering/jev-routing-relay-ops/scripts/*.py
+          python3 tools/engineering/code-review-gates/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/engineering/code-review-gates/scripts/*.py
+          python3 -m unittest discover -s tools/engineering/code-review-gates/tests -v
+
+      - name: Validate web tools
+        run: |
+          python3 tools/web/ui-ux-pro-max/scripts/validate_data.py
+          python3 tools/web/ui-ux-pro-max/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/web/ui-ux-pro-max/scripts/*.py
+          python3 tools/web/web-toolkit/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/web/web-toolkit/src/*.py tools/web/web-toolkit/scripts/*.py
+          pip install pytest
+          python3 -m pytest tools/web/web-toolkit/tests/test_web_toolkit.py -q
+          python3 tools/web/jev-form-driver/scripts/public_hygiene_check.py
+          python3 -m py_compile tools/web/jev-form-driver/src/*.py tools/web/jev-form-driver/tests/*.py tools/web/jev-form-driver/scripts/*.py

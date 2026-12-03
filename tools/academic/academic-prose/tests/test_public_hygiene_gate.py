@@ -41,10 +41,29 @@ from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent
 TOOL_DIR = TESTS_DIR.parent
-REPO_ROOT = TOOL_DIR.parent.parent
+REPO_ROOT = TOOL_DIR.parents[2]
 TOOLS_DIR = REPO_ROOT / "tools"
 GATE_NAME = "public_hygiene_check.py"
 GATE = TOOL_DIR / "scripts" / GATE_NAME
+
+
+def _discover_tool_dirs(tools_root: Path) -> list[Path]:
+    """Return every package/tool root under tools_root (supporting domain-grouped layouts)."""
+    found: list[Path] = []
+    for entry in sorted(tools_root.iterdir()):
+        if not entry.is_dir() or entry.name.startswith("."):
+            continue
+        if (
+            (entry / "SKILL.md").is_file()
+            or (entry / "README.md").is_file()
+            or (entry / "scripts" / GATE_NAME).is_file()
+        ):
+            found.append(entry)
+        else:
+            for sub in sorted(entry.iterdir()):
+                if sub.is_dir() and not sub.name.startswith("."):
+                    found.append(sub)
+    return found
 
 # Concatenated for the reason given in the module docstring.
 INSTITUTION_1 = "ĐH" + "SP"
@@ -264,16 +283,24 @@ class TestByteCodeLitterIsIgnored(unittest.TestCase):
 @unittest.skipUnless(HAS_REPO_GATE, SKIP_REASON)
 class TestGateCoverageAcrossTheRepository(unittest.TestCase):
     def test_every_tool_ships_a_gate(self) -> None:
-        tools = sorted(p.name for p in TOOLS_DIR.iterdir() if p.is_dir())
+        tools = _discover_tool_dirs(TOOLS_DIR)
         self.assertTrue(tools, "no tool directories found at %s" % TOOLS_DIR)
-        missing = [t for t in tools if not (TOOLS_DIR / t / "scripts" / GATE_NAME).is_file()]
+        missing = [
+            t.relative_to(TOOLS_DIR).as_posix()
+            for t in tools
+            if not (t / "scripts" / GATE_NAME).is_file()
+        ]
         self.assertEqual(missing, [],
                          "a tool with no gate is a tool CI never inspects: %s" % missing)
 
     def test_all_copies_are_byte_identical(self) -> None:
+        gates = sorted(
+            p for p in TOOLS_DIR.rglob("scripts/" + GATE_NAME)
+            if "__pycache__" not in p.parts
+        )
         digests = {
-            p.parent.parent.name: hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(TOOLS_DIR.glob("*/scripts/" + GATE_NAME))
+            p.relative_to(TOOLS_DIR).parent.parent.as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in gates
         }
         self.assertGreaterEqual(len(digests), 2)
         self.assertEqual(len(set(digests.values())), 1,
@@ -741,7 +768,10 @@ class TestInternalPointersResolve(unittest.TestCase):
         return out
 
     def test_every_internal_pointer_in_every_skill_resolves(self) -> None:
-        skills = sorted(TOOLS_DIR.glob("*/SKILL.md"))
+        skills = sorted(
+            p for p in TOOLS_DIR.rglob("SKILL.md")
+            if not any(part in p.parts for part in ("tests", "evals", "fixtures"))
+        )
         self.assertGreaterEqual(len(skills), 2, "expected several tools to check")
         checked = 0
         for sk in skills:
@@ -750,10 +780,10 @@ class TestInternalPointersResolve(unittest.TestCase):
             pointers = self._internal_pointers(tool, text)
             checked += len(pointers)
             missing = sorted(t for t in pointers if not (tool / t).exists())
-            with self.subTest(tool=tool.name):
+            with self.subTest(tool=tool.relative_to(TOOLS_DIR).as_posix()):
                 self.assertEqual(
                     missing, [],
-                    f"{tool.name}/SKILL.md points at files that do not exist; a stale "
+                    f"{tool.relative_to(TOOLS_DIR).as_posix()}/SKILL.md points at files that do not exist; a stale "
                     "pointer fails silently at read time and CI does not otherwise "
                     "check this tool",
                 )
@@ -763,7 +793,10 @@ class TestInternalPointersResolve(unittest.TestCase):
 
     def test_the_extractor_would_notice_a_broken_pointer(self) -> None:
         """Prove the check above is not vacuous: break one pointer and see it reported."""
-        sk = sorted(TOOLS_DIR.glob("*/SKILL.md"))[0]
+        sk = sorted(
+            p for p in TOOLS_DIR.rglob("SKILL.md")
+            if not any(part in p.parts for part in ("tests", "evals", "fixtures"))
+        )[0]
         tool = sk.parent
         pointers = sorted(self._internal_pointers(tool, sk.read_text(encoding="utf-8")))
         self.assertTrue(pointers, f"no pointers found in {tool.name}/SKILL.md to mutate")
